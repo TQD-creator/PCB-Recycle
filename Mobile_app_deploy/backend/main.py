@@ -19,6 +19,8 @@ async def lifespan(_: FastAPI):
     yield
 
 
+ensure_runtime_dirs()  # must exist before StaticFiles mounts at import time
+
 app = FastAPI(title="PCB Master AI Gateway", lifespan=lifespan)
 
 app.include_router(router, prefix="/api/v2")
