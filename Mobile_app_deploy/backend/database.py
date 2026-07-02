@@ -211,10 +211,11 @@ def get_all_corrections() -> list:
 
 
 def review_correction(correction_id: int, action: str, reviewer_note: str | None) -> bool:
+    status = "APPROVED" if action == "APPROVE" else "REJECTED"
     with get_db_connection() as conn:
         result = conn.execute(
             "UPDATE modify_approved SET status = ?, reviewed_at = ?, reviewer_note = ? WHERE id = ?",
-            (action, _now_utc(), reviewer_note, correction_id),
+            (status, _now_utc(), reviewer_note, correction_id),
         )
         conn.commit()
         return result.rowcount > 0

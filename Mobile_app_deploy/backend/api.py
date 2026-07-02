@@ -222,4 +222,5 @@ async def review_correction_endpoint(
     found = review_correction(correction_id, request.action, request.reviewer_note)
     if not found:
         raise HTTPException(status_code=404, detail="Correction not found.")
-    return {"correction_id": correction_id, "status": request.action}
+    status = "APPROVED" if request.action == "APPROVE" else "REJECTED"
+    return {"correction_id": correction_id, "status": status}

@@ -322,8 +322,9 @@ const AdminCorrectionsScreen = () => {
 
     const handleReview = async (correctionId, action) => {
         await reviewCorrection(baseUrl, correctionId, action);
+        const status = action === "APPROVE" ? "APPROVED" : "REJECTED";
         setCorrections((prev) =>
-            prev.map((c) => c.id === correctionId ? { ...c, status: action } : c)
+            prev.map((c) => c.id === correctionId ? { ...c, status } : c)
         );
     };
 

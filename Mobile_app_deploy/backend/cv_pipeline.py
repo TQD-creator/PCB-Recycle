@@ -74,7 +74,7 @@ class PipelineRegistry:
             detector = AutoDetectionModel.from_pretrained(
                 model_type="yolov8",
                 model_path=str(WEIGHTS_YOLO_PATH),
-                confidence_threshold=0.10,
+                confidence_threshold=0.15,
                 device=device_name,
             )
 
