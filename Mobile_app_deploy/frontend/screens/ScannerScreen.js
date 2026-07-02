@@ -17,6 +17,14 @@ const ScannerScreen = () => {
     const [permission, requestPermission] = useCameraPermissions();
     const [backendDraft, setBackendDraft] = useState(backendIp);
     const [capturedUri, setCapturedUri] = useState(null);
+    const [yoloModel, setYoloModel] = useState("fp32");
+
+    const YOLO_OPTIONS = [
+        { key: "fp32",          label: "FP32",     sub: ".pt"  },
+        { key: "int8",          label: "INT8",     sub: ".onnx" },
+        { key: "openvino_fp16", label: "OV-FP16",  sub: "IR"   },
+        { key: "openvino_int8", label: "OV-INT8",  sub: "IR"   },
+    ];
 
     const {
         taskId,
@@ -64,11 +72,15 @@ const ScannerScreen = () => {
         }
 
         // We reset the UI before triggering a new upload
-        resetScan(); 
+        resetScan();
 
-        const task = await uploadAndQueueScan({ baseUrl, imageUri });
+        const task = await uploadAndQueueScan({ baseUrl, imageUri, yoloModel });
         if (!task) {
-            Alert.alert("Queued Offline", "Network unreachable. Image cached locally and will upload automatically when connection is restored.");
+            const { scanState: s, error: e } = useScanStore.getState();
+            if (s === "QUEUED_OFFLINE") {
+                Alert.alert("Queued Offline", e || "Image cached locally and will retry when connection is restored.");
+            }
+            // 4xx errors: errorBox in the UI already shows the message — no Alert needed
         }
     };
 
@@ -138,6 +150,30 @@ const ScannerScreen = () => {
                 <TouchableOpacity style={styles.saveButton} onPress={() => setBackendIp(backendDraft)}>
                     <Text style={styles.saveText}>Set Gateway</Text>
                 </TouchableOpacity>
+            </View>
+
+            {/* ── Model selector ─────────────────────────────────────── */}
+            <View style={styles.modelRow}>
+                <Text style={styles.modelLabel}>YOLO MODEL</Text>
+                <View style={styles.modelChips}>
+                    {YOLO_OPTIONS.map((opt) => {
+                        const active = yoloModel === opt.key;
+                        return (
+                            <TouchableOpacity
+                                key={opt.key}
+                                style={[styles.chip, active && styles.chipActive]}
+                                onPress={() => setYoloModel(opt.key)}
+                            >
+                                <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
+                                    {opt.label}
+                                </Text>
+                                <Text style={[styles.chipSub, active && styles.chipSubActive]}>
+                                    {opt.sub}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
             </View>
 
             {showProgress ? (
@@ -287,6 +323,52 @@ const styles = StyleSheet.create({
         borderColor: "#B91C1C"
     },
     errorText: { color: "#FECACA", fontWeight: "600" },
+
+    // ── model selector ────────────────────────────────────────────────────
+    modelRow: {
+        marginBottom: 10,
+    },
+    modelLabel: {
+        color: "#64748B",
+        fontSize: 10,
+        fontFamily: "monospace",
+        letterSpacing: 1.4,
+        marginBottom: 6,
+    },
+    modelChips: {
+        flexDirection: "row",
+        gap: 8,
+    },
+    chip: {
+        flex: 1,
+        alignItems: "center",
+        paddingVertical: 8,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: "#334155",
+        backgroundColor: "#0F172A",
+    },
+    chipActive: {
+        backgroundColor: "#10B981",
+        borderColor: "#10B981",
+    },
+    chipLabel: {
+        color: "#94A3B8",
+        fontWeight: "700",
+        fontSize: 12,
+    },
+    chipLabelActive: {
+        color: "#022C22",
+    },
+    chipSub: {
+        color: "#475569",
+        fontSize: 9,
+        fontFamily: "monospace",
+        marginTop: 1,
+    },
+    chipSubActive: {
+        color: "#065F46",
+    },
 });
 
 export default ScannerScreen;

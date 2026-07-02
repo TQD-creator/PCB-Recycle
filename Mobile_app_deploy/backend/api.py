@@ -4,7 +4,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from celery.result import AsyncResult
-from fastapi import APIRouter, File, Header, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
 
 from celery_app import celery_app
 from config import UPLOADS_DIR
@@ -93,23 +93,35 @@ def _persist_upload(file: UploadFile) -> Path:
     return target
 
 
+_VALID_YOLO_VARIANTS = {"fp32", "int8", "openvino_fp16", "openvino_int8"}
+
 @router.post("/scan/upload", response_model=TaskAcceptedResponse, status_code=202)
 async def upload_scan(
     file: UploadFile = File(...),
+    yolo_model: str = Form(default="fp32"),
     authorization: str | None = Header(default=None),
 ):
     session = _require_auth(authorization)
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=415, detail="Only image uploads are supported.")
+    if yolo_model not in _VALID_YOLO_VARIANTS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid yolo_model '{yolo_model}'. Valid options: {sorted(_VALID_YOLO_VARIANTS)}",
+        )
     saved_path = _persist_upload(file)
     task = celery_app.send_task(
         "pcb.scan.execute",
-        kwargs={"image_path": str(saved_path), "user_id": session["user_id"]},
+        kwargs={
+            "image_path": str(saved_path),
+            "user_id": session["user_id"],
+            "yolo_model": yolo_model,
+        },
     )
     return TaskAcceptedResponse(
         task_id=task.id,
         state=ScanState.queued,
-        message="Scan accepted and queued for asynchronous processing.",
+        message=f"Scan accepted [{yolo_model.upper()}] and queued for processing.",
     )
 
 

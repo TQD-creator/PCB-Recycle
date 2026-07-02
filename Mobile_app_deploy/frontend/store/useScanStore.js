@@ -82,15 +82,27 @@ export const useScanStore = create((set, get) => ({
         socketState: "DISCONNECTED", socketError: null,
     }),
 
-    uploadAndQueueScan: async ({ baseUrl, imageUri }) => {
+    uploadAndQueueScan: async ({ baseUrl, imageUri, yoloModel = "fp32" }) => {
         set({ scanState: "UPLOADING", stage: "Uploading", progress: 5, error: null });
         try {
-            const accepted = await uploadScan(baseUrl, imageUri);
+            const accepted = await uploadScan(baseUrl, imageUri, yoloModel);
             set({ taskId: accepted.task_id, scanState: "QUEUED", stage: accepted.message || "Queued", progress: 10 });
             return accepted.task_id;
-        } catch (error) {
-            await enqueuePendingUpload({ imageUri, fileName: `queued_${Date.now()}.jpg` });
-            set({ scanState: "QUEUED_OFFLINE", stage: "Upload deferred (offline queue)", progress: 0, error: "Network unstable. Scan cached for retry." });
+        } catch (err) {
+            const status = err.response?.status;
+            // 4xx = client/auth error — don't queue offline, surface the real message
+            if (status && status >= 400 && status < 500) {
+                const detail = err.response?.data?.detail || `Upload rejected (HTTP ${status})`;
+                set({ scanState: "IDLE", stage: "Idle", progress: 0, error: detail });
+                return null;
+            }
+            // Network-level or 5xx — queue offline
+            await enqueuePendingUpload({ imageUri, fileName: `queued_${Date.now()}.jpg`, yoloModel });
+            const host = baseUrl?.replace(/^https?:\/\//, "") || "backend";
+            const errorMsg = !status
+                ? `Cannot reach ${host} — verify IP and confirm the server is running.`
+                : `Server error (${status}). Scan cached for retry.`;
+            set({ scanState: "QUEUED_OFFLINE", stage: "Upload deferred (offline queue)", progress: 0, error: errorMsg });
             return null;
         }
     },

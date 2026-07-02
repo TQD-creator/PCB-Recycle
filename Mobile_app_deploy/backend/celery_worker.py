@@ -15,7 +15,7 @@ from database import init_db, save_scan_to_db
 # Initialize DB and load the 30MB of AI models into the 16GB RAM immediately on boot.
 # This ensures the first HTTP request is instantaneous.
 init_db()
-PipelineRegistry.get() 
+PipelineRegistry.get("fp32")   # pre-warm default variant on boot
 # ==========================================
 
 def _publish_sync(task_id: str, payload: dict) -> None:
@@ -30,7 +30,12 @@ def _publish_sync(task_id: str, payload: dict) -> None:
 
 
 @celery_app.task(bind=True, name="pcb.scan.execute", acks_late=True)
-def execute_scan_task(self, image_path: str, user_id: int | None = None) -> dict:
+def execute_scan_task(
+    self,
+    image_path: str,
+    user_id: int | None = None,
+    yolo_model: str = "fp32",
+) -> dict:
     def progress(stage: str, pct: int) -> None:
         _publish_sync(self.request.id, {"state": "PROCESSING", "stage": stage, "progress": pct})
         self.update_state(state="PROGRESS", meta={"stage": stage, "progress": pct})
@@ -43,6 +48,7 @@ def execute_scan_task(self, image_path: str, user_id: int | None = None) -> dict
             task_id=self.request.id,
             image_path=image_path,
             progress_cb=progress,
+            yolo_variant=yolo_model,
         )
 
         # Execute Stage 5: Save to SQLite (with scan ownership)

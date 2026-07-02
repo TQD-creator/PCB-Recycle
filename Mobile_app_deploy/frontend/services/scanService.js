@@ -38,11 +38,8 @@ export const flushPendingUploads = async (baseUrl) => {
     for (const item of queue) {
         try {
             const formData = new FormData();
-            formData.append("file", {
-                uri: item.imageUri,
-                name: item.fileName,
-                type: "image/jpeg",
-            });
+            formData.append("file", { uri: item.imageUri, name: item.fileName, type: "image/jpeg" });
+            formData.append("yolo_model", item.yoloModel ?? "fp32");
 
             const response = await client.post("/api/v2/scan/upload", formData, {
                 headers: { "Content-Type": "multipart/form-data" },
@@ -58,16 +55,13 @@ export const flushPendingUploads = async (baseUrl) => {
     return uploadedTaskIds;
 };
 
-export const uploadScan = async (baseUrl, imageUri) => {
+export const uploadScan = async (baseUrl, imageUri, yoloModel = "fp32") => {
     const client = createApiClient(baseUrl);
     const fileName = `scan_${Date.now()}.jpg`;
 
     const formData = new FormData();
-    formData.append("file", {
-        uri: imageUri,
-        name: fileName,
-        type: "image/jpeg",
-    });
+    formData.append("file", { uri: imageUri, name: fileName, type: "image/jpeg" });
+    formData.append("yolo_model", yoloModel);
 
     const response = await client.post("/api/v2/scan/upload", formData, {
         headers: { "Content-Type": "multipart/form-data" },
